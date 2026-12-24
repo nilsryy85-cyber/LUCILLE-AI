@@ -1,12 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, url } from '../lib/supabase'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL || `${url}/functions/v1/lucille-api`
 
 async function askLucille(messages: Message[]): Promise<string> {
-  if (!API_URL) return "Réponse simulée : l'IA n'est pas encore branchée."
   const { data } = await supabase!.auth.getSession()
   const response = await fetch(API_URL, {
     method: 'POST',
