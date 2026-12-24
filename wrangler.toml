@@ -6,6 +6,7 @@ compatibility_date = "2026-12-01"
 SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""
 ALLOWED_ORIGIN = "http://localhost:5173"
-AI_URL = ""
-AI_MODEL = ""
+# Cloudflare Workers AI : remplacer ACCOUNT_ID par votre identifiant de compte
+AI_URL = "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions"
+AI_MODEL = "@cf/openai/gpt-oss-120b"
 # La clé IA se définit avec : npx wrangler secret put AI_API_KEY
