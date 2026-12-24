@@ -1,0 +1,14 @@
+name = "lucille-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+keep_vars = true
+
+[ai]
+binding = "AI"
+
+[vars]
+SUPABASE_URL = "https://edwpgolakkpesxncnvxz.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_zM_P-begKTZa-OkDuFeKsQ_DpWKKc4i"
+ALLOWED_ORIGIN = "*"
+# 15 utilisateurs : 5 avec Cloudflare seul, 14 si Groq est activé
+DAILY_LIMIT = "5"

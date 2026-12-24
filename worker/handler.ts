@@ -5,8 +5,9 @@ export interface Env {
   // Liste JSON ordonnée : [{"url":"...","model":"...","key":"NOM_DU_SECRET"}]
   AI_PROVIDERS: string
   DAILY_LIMIT: string // questions par utilisateur et par jour
+  AI?: { run(model: string, input: object): Promise<unknown> } // Workers AI, sans clé
   // Les secrets (clés API) sont lus par leur nom et ne vont jamais dans le dépôt.
-  [secret: string]: string
+  [secret: string]: unknown
 }
 
 type Message = { role: 'user' | 'assistant'; content: string }
@@ -21,14 +22,33 @@ const SYSTEM_PROMPT = `Tu es LUCILLE, tutrice en droit et science politique pour
 const MAX_MESSAGES = 20
 const MAX_CHARS = 4000
 
+type AiResult = { output?: { type: string; content?: { type: string; text: string }[] }[] }
+
+async function askWorkersAI(env: Env, messages: object[]) {
+  if (!env.AI) return
+  try {
+    const result = (await env.AI.run('@cf/openai/gpt-oss-120b', { input: messages, max_output_tokens: 1024 })) as AiResult
+    return result.output
+      ?.filter((o) => o.type === 'message')
+      .flatMap((o) => o.content ?? [])
+      .map((c) => c.text)
+      .join('')
+  } catch (e) {
+    console.warn('Workers AI indisponible', e)
+  }
+}
+
 type Provider = { url: string; model: string; key: string }
 
 /** Essaie chaque modèle dans l'ordre ; passe au suivant en cas de quota atteint ou de panne. */
 async function askProviders(env: Env, messages: object[]) {
+  const direct = await askWorkersAI(env, messages)
+  if (direct) return { answer: direct }
+
   let limited = false
   let providers: Provider[] = []
   try {
-    providers = JSON.parse(env.AI_PROVIDERS)
+    providers = JSON.parse(env.AI_PROVIDERS || '[]')
   } catch {
     console.error('AI_PROVIDERS invalide')
   }

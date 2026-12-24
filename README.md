@@ -11,13 +11,15 @@ Plateforme d'apprentissage adaptatif. Première version : droit et science polit
 
 ## État
 
-- Fait : thèmes, inscription et connexion, profil, conversations enregistrées, fonction IA (secrets à ajouter), tables avec RLS.
+- Fait : thèmes, inscription et connexion, profil, conversations enregistrées, Worker IA en ligne, tables avec RLS.
 - À faire : documents (RAG), streaming.
 
 La case « 18 ans et plus » est une simple déclaration, contrôlée côté navigateur uniquement.
 
 ## Serveur IA
 
-Fonction Supabase `lucille-api` (`supabase/functions/lucille-api`). Ajouter dans les secrets des Edge Functions : `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_KEY` (jeton avec la permission Workers AI). `GROQ_KEY` seulement après vérification des conditions de Groq.
+Worker Cloudflare `lucille-api` : https://lucille-api.lucille-edu.workers.dev (liaison Workers AI, aucune clé). Redéploiement : `npx wrangler deploy`. Secours facultatif : secret `GROQ_KEY`, après vérification des conditions de Groq.
 
 Quota : `DAILY_LIMIT` questions par utilisateur et par jour. Pour un groupe fermé, désactiver les nouvelles inscriptions une fois les comptes créés.
+
+La fonction Supabase `lucille-api` n'est plus utilisée.
