@@ -6,6 +6,8 @@ compatibility_date = "2026-12-01"
 SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""
 ALLOWED_ORIGIN = "http://localhost:5173"
+# 15 utilisateurs : 5 avec Cloudflare seul, 14 si Groq est activé
+DAILY_LIMIT = "5"
 # Modèles essayés dans l'ordre. Remplacer ACCOUNT_ID par l'identifiant Cloudflare.
 # Un modèle dont la clé n'est pas définie est ignoré.
 AI_PROVIDERS = '''[

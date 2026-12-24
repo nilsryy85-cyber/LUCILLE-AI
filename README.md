@@ -5,14 +5,14 @@ Plateforme d'apprentissage adaptatif. Première version : droit et science polit
 ## Démarrage
 
 1. Créer un projet Supabase.
-2. Exécuter `supabase/migrations/0001_init.sql` dans l'éditeur SQL.
+2. Exécuter dans l'éditeur SQL `supabase/migrations/0001_init.sql`, puis `0002_quota.sql`.
 3. Copier `.env.example` en `.env` et remplir l'URL et la clé publique (anon).
 4. `npm install` puis `npm run dev`.
 
 ## État
 
 - Fait : thèmes, inscription et connexion, profil, conversations enregistrées, Worker IA (à configurer), tables avec RLS.
-- À faire : quotas par utilisateur, documents (RAG), streaming.
+- À faire : documents (RAG), streaming.
 
 La case « 18 ans et plus » est une simple déclaration, contrôlée côté navigateur uniquement.
 
@@ -23,4 +23,4 @@ La case « 18 ans et plus » est une simple déclaration, contrôlée côté nav
 3. Mettre l'adresse du Worker dans `VITE_API_URL`.
 4. Secours Groq : ne définir `GROQ_KEY` qu'après avoir vérifié que ses conditions autorisent votre application.
 
-Il n'y a pas encore de quota par utilisateur : ne pas ouvrir au public avant de l'avoir ajouté.
+Quota : `DAILY_LIMIT` questions par utilisateur et par jour. Pour un groupe fermé, désactiver les nouvelles inscriptions dans Supabase une fois les comptes créés.

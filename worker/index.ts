@@ -4,6 +4,7 @@ export interface Env {
   ALLOWED_ORIGIN: string
   // Liste JSON ordonnée : [{"url":"...","model":"...","key":"NOM_DU_SECRET"}]
   AI_PROVIDERS: string
+  DAILY_LIMIT: string // questions par utilisateur et par jour
   // Les secrets (clés API) sont lus par leur nom et ne vont jamais dans le dépôt.
   [secret: string]: string
 }
@@ -83,6 +84,15 @@ export default {
     const list = Array.isArray(body?.messages) ? body.messages.slice(-MAX_MESSAGES) : []
     if (list.length === 0 || !list.every(isMessage)) return reply({ error: 'Requête invalide' }, 400)
     if (list[list.length - 1].content.length > MAX_CHARS) return reply({ error: 'Message trop long' }, 413)
+
+    // La base compte avec le jeton de l'utilisateur ; en cas d'erreur, on bloque.
+    const quota = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/consume_question`, {
+      method: 'POST',
+      headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ daily_limit: Number(env.DAILY_LIMIT) || 5 }),
+    })
+    if (!quota.ok) return reply({ error: 'Quota indisponible' }, 503)
+    if ((await quota.json()) !== true) return reply({ error: 'Vous avez atteint votre limite du jour.' }, 429)
 
     const result = await askProviders(env, [
       { role: 'system', content: SYSTEM_PROMPT },
