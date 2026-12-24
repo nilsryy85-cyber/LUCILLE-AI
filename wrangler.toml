@@ -6,7 +6,11 @@ compatibility_date = "2026-12-01"
 SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""
 ALLOWED_ORIGIN = "http://localhost:5173"
-# Cloudflare Workers AI : remplacer ACCOUNT_ID par votre identifiant de compte
-AI_URL = "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions"
-AI_MODEL = "@cf/openai/gpt-oss-120b"
-# La clé IA se définit avec : npx wrangler secret put AI_API_KEY
+# Modèles essayés dans l'ordre. Remplacer ACCOUNT_ID par l'identifiant Cloudflare.
+# Un modèle dont la clé n'est pas définie est ignoré.
+AI_PROVIDERS = '''[
+  {"url":"https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions","model":"@cf/openai/gpt-oss-120b","key":"CLOUDFLARE_KEY"},
+  {"url":"https://api.groq.com/openai/v1/chat/completions","model":"openai/gpt-oss-120b","key":"GROQ_KEY"},
+  {"url":"https://api.groq.com/openai/v1/chat/completions","model":"openai/gpt-oss-20b","key":"GROQ_KEY"}
+]'''
+# Clés : npx wrangler secret put CLOUDFLARE_KEY (et, si autorisé, GROQ_KEY)

@@ -2,10 +2,10 @@ export interface Env {
   SUPABASE_URL: string
   SUPABASE_ANON_KEY: string
   ALLOWED_ORIGIN: string
-  // Fournisseur IA exposant une API compatible "chat completions"
-  AI_URL: string
-  AI_MODEL: string
-  AI_API_KEY: string // secret, jamais dans le dépôt
+  // Liste JSON ordonnée : [{"url":"...","model":"...","key":"NOM_DU_SECRET"}]
+  AI_PROVIDERS: string
+  // Les secrets (clés API) sont lus par leur nom et ne vont jamais dans le dépôt.
+  [secret: string]: string
 }
 
 type Message = { role: 'user' | 'assistant'; content: string }
@@ -19,6 +19,40 @@ const SYSTEM_PROMPT = `Tu es LUCILLE, tutrice en droit et science politique pour
 
 const MAX_MESSAGES = 20
 const MAX_CHARS = 4000
+
+type Provider = { url: string; model: string; key: string }
+
+/** Essaie chaque modèle dans l'ordre ; passe au suivant en cas de quota atteint ou de panne. */
+async function askProviders(env: Env, messages: object[]) {
+  let limited = false
+  let providers: Provider[] = []
+  try {
+    providers = JSON.parse(env.AI_PROVIDERS)
+  } catch {
+    console.error('AI_PROVIDERS invalide')
+  }
+  for (const p of providers) {
+    if (!env[p.key]) continue
+    try {
+      const res = await fetch(p.url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: p.model, max_tokens: 1024, messages }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (res.ok) {
+        const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
+        const answer = data.choices?.[0]?.message?.content
+        if (answer) return { answer }
+      }
+      if (res.status === 429) limited = true
+      console.warn(`Modèle ${p.model} indisponible (${res.status})`)
+    } catch (e) {
+      console.warn(`Modèle ${p.model} injoignable`, e)
+    }
+  }
+  return { limited }
+}
 
 function isMessage(m: unknown): m is Message {
   const x = m as Message
@@ -50,23 +84,13 @@ export default {
     if (list.length === 0 || !list.every(isMessage)) return reply({ error: 'Requête invalide' }, 400)
     if (list[list.length - 1].content.length > MAX_CHARS) return reply({ error: 'Message trop long' }, 413)
 
-    const ai = await fetch(env.AI_URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.AI_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: env.AI_MODEL,
-        max_tokens: 1024,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          ...list.map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) })),
-        ],
-      }),
-    })
-    if (ai.status === 429) return reply({ error: 'Limite atteinte, réessayez plus tard.' }, 429)
-    if (!ai.ok) return reply({ error: "Le service d'IA est indisponible." }, 502)
-
-    const data = (await ai.json()) as { choices?: { message?: { content?: string } }[] }
-    const answer = data.choices?.[0]?.message?.content
-    return answer ? reply({ answer }) : reply({ error: 'Réponse vide' }, 502)
+    const result = await askProviders(env, [
+      { role: 'system', content: SYSTEM_PROMPT },
+      ...list.map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) })),
+    ])
+    if (result.answer) return reply({ answer: result.answer })
+    return result.limited
+      ? reply({ error: 'Limite atteinte, réessayez plus tard.' }, 429)
+      : reply({ error: "Le service d'IA est indisponible." }, 502)
   },
 }
