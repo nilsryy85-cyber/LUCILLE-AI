@@ -1,0 +1,11 @@
+name = "lucille-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+SUPABASE_URL = ""
+SUPABASE_ANON_KEY = ""
+ALLOWED_ORIGIN = "http://localhost:5173"
+AI_URL = ""
+AI_MODEL = ""
+# La clé IA se définit avec : npx wrangler secret put AI_API_KEY

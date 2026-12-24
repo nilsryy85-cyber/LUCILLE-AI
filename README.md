@@ -11,7 +11,15 @@ Plateforme d'apprentissage adaptatif. Première version : droit et science polit
 
 ## État
 
-- Fait : thèmes, inscription et connexion, profil, interface de conversation (réponses simulées), tables avec RLS.
-- À faire : enregistrement des conversations, IA côté serveur, documents (RAG).
+- Fait : thèmes, inscription et connexion, profil, conversations enregistrées, Worker IA (à configurer), tables avec RLS.
+- À faire : quotas par utilisateur, documents (RAG), streaming.
 
 La case « 18 ans et plus » est une simple déclaration, contrôlée côté navigateur uniquement.
+
+## Brancher l'IA
+
+1. Remplir `[vars]` dans `wrangler.toml` avec un fournisseur dont les conditions autorisent votre public.
+2. `npx wrangler secret put AI_API_KEY` puis `npx wrangler deploy`.
+3. Mettre l'adresse du Worker dans `VITE_API_URL`.
+
+Il n'y a pas encore de quota par utilisateur : ne pas ouvrir au public avant de l'avoir ajouté.
