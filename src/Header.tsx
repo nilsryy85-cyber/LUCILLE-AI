@@ -4,15 +4,16 @@ import {
   BookIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
 } from './Icons'
 
-export type Page = 'chat' | 'profil'
+export type Page = 'chat' | 'textes' | 'profil'
 
 const PAGES = [
   { id: 'chat', label: 'Conversation', Icon: ChatIcon },
+  { id: 'textes', label: 'Cours et textes', Icon: BookIcon },
   { id: 'profil', label: 'Profil', Icon: UserIcon },
 ] as const
 
 type Conversation = { id: string; title: string | null }
-type Section = 'history' | 'courses' | 'settings'
+type Section = 'history' | 'settings'
 
 type Props = {
   page: Page
@@ -90,12 +91,10 @@ export default function Header({ page, onPage, dark, onToggleTheme, conversation
                   ))}
                 </div>
               )}
-              {heading('courses', 'Cours ajoutés', BookIcon)}
-              {section === 'courses' && (
-                <div className="sub">
-                  <p>Bientôt disponible : tu pourras ajouter tes cours ici.</p>
-                </div>
-              )}
+              <button className="row" onClick={() => { onPage('textes'); setOpen(null) }}>
+                <BookIcon />
+                Cours ajoutés
+              </button>
               {heading('settings', 'Paramètres', SettingsIcon)}
               {section === 'settings' && (
                 <div className="sub">

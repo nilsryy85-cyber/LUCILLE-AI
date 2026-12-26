@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Formatted from '../Formatted'
 import { supabase } from '../lib/supabase'
+import { API_URL } from '../lib/api'
 import { ArrowUpIcon } from '../Icons'
 
 type Message = { role: 'user' | 'assistant'; content: string }
@@ -11,8 +12,6 @@ const SUGGESTIONS = [
   'Aide-moi à organiser mes révisions.',
   'Je stresse pour mes examens.',
 ]
-
-const API_URL = 'https://lucille-api.lucille-edu.workers.dev'
 
 async function askLucille(messages: Message[]): Promise<string> {
   const { data } = await supabase!.auth.getSession()

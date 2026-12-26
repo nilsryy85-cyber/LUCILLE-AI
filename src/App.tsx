@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import Auth from './pages/Auth'
 import Profile from './pages/Profile'
 import Chat from './pages/Chat'
+import Library from './pages/Library'
 import Header, { type Page } from './Header'
 
 function readTheme() {
@@ -61,6 +62,8 @@ export default function App() {
       <main className="content">
         {page === 'profil' ? (
           <Profile key={session.user.id} userId={session.user.id} />
+        ) : page === 'textes' ? (
+          <Library userId={session.user.id} />
         ) : (
           <Chat key={`${session.user.id}-${chatKey}`} initialId={conversationId} onConversation={setConversationId} />
         )}

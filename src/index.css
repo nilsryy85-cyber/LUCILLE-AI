@@ -120,3 +120,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #06b6d4; outline-
 .auth header p { text-align: center; margin: 0; color: var(--muted); font-size: 0.85rem; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.entry { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.preview { white-space: pre-wrap; font-size: 0.8rem; margin: 0; padding: 0.7rem 0.9rem; border-radius: 1rem; border: 1px solid var(--line); }
+input[type='file'] { font-size: 0.8rem; max-width: 100%; }
