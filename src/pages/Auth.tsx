@@ -27,23 +27,29 @@ export default function Auth() {
   }
 
   return (
-    <form onSubmit={submit} className="card mx-auto mt-8 w-full max-w-sm space-y-3">
-      <h2 className="text-lg font-semibold">{signUp ? 'Créer un compte' : 'Connexion'}</h2>
-      <input className="field" type="email" placeholder="E-mail" required value={email}
-        onChange={(e) => setEmail(e.target.value)} />
-      <input className="field" type="password" placeholder="Mot de passe" required minLength={8}
-        value={password} onChange={(e) => setPassword(e.target.value)} />
-      {signUp && (
-        <label className="flex gap-2 text-sm">
-          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-          Je certifie avoir 18 ans ou plus.
-        </label>
-      )}
-      <button className="btn w-full" disabled={busy}>{signUp ? "S'inscrire" : 'Se connecter'}</button>
-      {message && <p role="alert" className="text-sm">{message}</p>}
-      <button type="button" className="text-sm underline" onClick={() => { setSignUp(!signUp); setMessage('') }}>
-        {signUp ? "J'ai déjà un compte" : 'Créer un compte'}
-      </button>
-    </form>
+    <main className="auth">
+      <header>
+        <h1 className="brand">Lucille</h1>
+        <p>Ton alter ego en droit et science politique</p>
+      </header>
+      <form onSubmit={submit} className="card glass">
+        <h2 className="title">{signUp ? 'Créer un compte' : 'Connexion'}</h2>
+        <input className="field" type="email" aria-label="E-mail" placeholder="E-mail" required value={email}
+          onChange={(e) => setEmail(e.target.value)} />
+        <input className="field" type="password" aria-label="Mot de passe" placeholder="Mot de passe" required
+          minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {signUp && (
+          <label className="flex gap-2 text-sm">
+            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            Je certifie avoir 18 ans ou plus.
+          </label>
+        )}
+        <button className="btn" disabled={busy}>{signUp ? "S'inscrire" : 'Se connecter'}</button>
+        {message && <p role="alert" className="text-sm">{message}</p>}
+        <button type="button" className="link" onClick={() => { setSignUp(!signUp); setMessage('') }}>
+          {signUp ? "J'ai déjà un compte" : 'Créer un compte'}
+        </button>
+      </form>
+    </main>
   )
 }

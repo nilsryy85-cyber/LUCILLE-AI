@@ -1,8 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Formatted from '../Formatted'
 import { supabase } from '../lib/supabase'
+import { ArrowUpIcon } from '../Icons'
 
 type Message = { role: 'user' | 'assistant'; content: string }
+
+const SUGGESTIONS = [
+  'Explique-moi la séparation des pouvoirs avec un exemple simple.',
+  'Comment réussir un commentaire d’arrêt ?',
+  'Aide-moi à organiser mes révisions.',
+  'Je stresse pour mes examens.',
+]
 
 const API_URL = 'https://lucille-api.lucille-edu.workers.dev'
 
@@ -21,37 +29,64 @@ async function askLucille(messages: Message[]): Promise<string> {
   return body.answer
 }
 
-export default function Chat() {
+type Props = {
+  initialId: string | null | undefined
+  onConversation: (id: string) => void
+}
+
+export default function Chat({ initialId, onConversation }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
 
-  // Reprend la dernière conversation.
+  const input = useRef<HTMLInputElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const alive = useRef(true)
+  const startId = useRef(initialId)
+
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  // Ouvre la discussion choisie, ou reprend la dernière.
   useEffect(() => {
     async function load() {
-      const last = await supabase!
-        .from('conversations')
-        .select('id')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (last.error) throw last.error
-      if (!last.data) return
+      let id = startId.current
+      if (id === undefined) {
+        const last = await supabase!
+          .from('conversations')
+          .select('id')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (last.error) throw last.error
+        id = last.data?.id ?? null
+      }
+      if (!id) return
       const history = await supabase!
         .from('messages')
         .select('role, content')
-        .eq('conversation_id', last.data.id)
+        .eq('conversation_id', id)
         .order('created_at')
       if (history.error) throw history.error
-      setConversationId(last.data.id)
+      if (!alive.current) return
+      setConversationId(id)
       setMessages(history.data as Message[])
+      onConversation(id)
     }
     load()
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false))
-  }, [])
+  }, [onConversation])
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [messages, busy])
 
   async function save(id: string, message: Message) {
     const { error } = await supabase!.from('messages').insert({ conversation_id: id, ...message })
@@ -79,6 +114,7 @@ export default function Chat() {
         if (created.error) throw created.error
         id = created.data.id as string
         setConversationId(id)
+        if (alive.current) onConversation(id)
       }
       const answer: Message = { role: 'assistant', content: await askLucille([...previous, question]) }
       // Enregistrés après la réponse, pour ne pas garder de question orpheline en cas d'échec.
@@ -95,37 +131,39 @@ export default function Chat() {
   }
 
   return (
-    <section className="card flex flex-1 flex-col gap-3">
-      <button
-        className="self-end text-sm underline disabled:opacity-50"
-        disabled={busy}
-        onClick={() => {
-          setConversationId(null)
-          setMessages([])
-          setError('')
-        }}
-      >
-        Nouvelle conversation
-      </button>
-      <div className="flex-1 space-y-2" aria-live="polite">
+    <>
+      <div className="scroll" aria-live="polite">
         {messages.length === 0 && !busy && (
-          <p className="opacity-70">Posez une question de droit ou de science politique.</p>
+          <div className="welcome">
+            <h2 className="title">Coucou, je suis là.</h2>
+            <p>Droit, science politique, méthode ou petit coup de mou : on commence par quoi ?</p>
+            {SUGGESTIONS.map((suggestion) => (
+              <button key={suggestion} className="chip glass"
+                onClick={() => {
+                  setText(suggestion)
+                  input.current?.focus()
+                }}>
+                {suggestion}
+              </button>
+            ))}
+          </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={`max-w-[92%] break-words rounded-2xl px-4 py-2 ${
-            m.role === 'user' ? 'ml-auto whitespace-pre-wrap bg-violet-600 text-white' : 'bg-slate-200 dark:bg-white/10'
-          }`}>
+          <div key={i} className={`msg ${m.role} ${m.role === 'assistant' ? 'glass' : ''}`}>
             {m.role === 'user' ? m.content : <Formatted text={m.content} />}
           </div>
         ))}
-        {busy && <p className="opacity-70">Un instant…</p>}
+        {busy && <p className="hint">Un instant…</p>}
+        <div ref={end} />
       </div>
-      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
-      <form onSubmit={send} className="flex gap-2">
-        <input className="field" aria-label="Votre question" maxLength={4000} value={text}
+      {error && <p role="alert" className="error">{error}</p>}
+      <form onSubmit={send} className="composer glass">
+        <input ref={input} aria-label="Ta question" placeholder="Parle à Lucille" maxLength={4000} value={text}
           onChange={(e) => setText(e.target.value)} />
-        <button className="btn" disabled={busy}>Envoyer</button>
+        <button className="send" aria-label="Envoyer" disabled={busy}>
+          <ArrowUpIcon />
+        </button>
       </form>
-    </section>
+    </>
   )
 }

@@ -4,8 +4,7 @@ import { supabase } from './lib/supabase'
 import Auth from './pages/Auth'
 import Profile from './pages/Profile'
 import Chat from './pages/Chat'
-
-type Page = 'chat' | 'profil'
+import Header, { type Page } from './Header'
 
 function readTheme() {
   try {
@@ -19,7 +18,11 @@ export default function App() {
   const [dark, setDark] = useState(readTheme)
   const [page, setPage] = useState<Page>('chat')
   const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(Boolean(supabase))
+  const [loading, setLoading] = useState(true)
+
+  // undefined : reprendre la dernière discussion ; null : nouvelle discussion.
+  const [conversationId, setConversationId] = useState<string | null | undefined>(undefined)
+  const [chatKey, setChatKey] = useState(0)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -31,51 +34,37 @@ export default function App() {
   }, [dark])
 
   useEffect(() => {
-    if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
+      if (!next) {
+        setConversationId(undefined)
+        setPage('chat')
+      }
       setLoading(false)
     })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  const tab = (id: Page, label: string) => (
-    <button
-      onClick={() => setPage(id)}
-      className={page === id ? 'font-semibold text-violet-600 dark:text-cyan-400' : 'opacity-70'}
-    >
-      {label}
-    </button>
-  )
+  function openConversation(id: string | null) {
+    setConversationId(id)
+    setChatKey((k) => k + 1)
+    setPage('chat')
+  }
+
+  if (loading) return <p className="hint" style={{ padding: '1rem' }}>Chargement…</p>
+  if (!session) return <Auth />
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-2xl font-bold text-transparent">
-          LUCILLE
-        </h1>
-        <nav className="flex items-center gap-4 text-sm">
-          {session && tab('chat', 'Conversation')}
-          {session && tab('profil', 'Profil')}
-          <button onClick={() => setDark(!dark)}>{dark ? 'Clair' : 'Sombre'}</button>
-          {session && <button onClick={() => supabase?.auth.signOut()}>Quitter</button>}
-        </nav>
-      </header>
-
-      {!supabase ? (
-        <p className="card">
-          Supabase n'est pas configuré : copiez <code>.env.example</code> en <code>.env</code> et
-          renseignez les deux valeurs.
-        </p>
-      ) : loading ? (
-        <p>Chargement…</p>
-      ) : !session ? (
-        <Auth />
-      ) : page === 'profil' ? (
-        <Profile key={session.user.id} userId={session.user.id} />
-      ) : (
-        <Chat key={session.user.id} />
-      )}
+    <div className="shell">
+      <Header page={page} onPage={setPage} dark={dark} onToggleTheme={() => setDark(!dark)}
+        conversationId={conversationId} onOpenConversation={openConversation} />
+      <main className="content">
+        {page === 'profil' ? (
+          <Profile key={session.user.id} userId={session.user.id} />
+        ) : (
+          <Chat key={`${session.user.id}-${chatKey}`} initialId={conversationId} onConversation={setConversationId} />
+        )}
+      </main>
     </div>
   )
 }

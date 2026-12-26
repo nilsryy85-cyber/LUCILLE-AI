@@ -39,17 +39,19 @@ export default function Profile({ userId }: { userId: string }) {
   }
 
   return (
-    <form onSubmit={save} className="card space-y-3">
-      <h2 className="text-lg font-semibold">Mon profil</h2>
+    <div className="scroll">
+    <form onSubmit={save} className="card glass">
+      <h2 className="title">Mon profil</h2>
       {(Object.keys(LABELS) as Field[]).map((name) => (
-        <label key={name} className="block text-sm">
+        <label key={name} className="label">
           {LABELS[name]}
-          <input className="field mt-1" value={form[name]}
+          <input className="field" value={form[name]}
             onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
         </label>
       ))}
       <button className="btn" disabled={!ready}>Enregistrer</button>
       {message && <p role="status" className="text-sm">{message}</p>}
     </form>
+    </div>
   )
 }
