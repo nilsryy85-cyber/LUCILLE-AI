@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, url } from '../lib/supabase'
 
 export default function Auth() {
   const [signUp, setSignUp] = useState(false)
@@ -22,7 +22,7 @@ export default function Auth() {
       ? await supabase.auth.signUp({ email, password, options: { data: { is_adult: true } } })
       : await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
-    if (error) setMessage(error.message)
+    if (error) setMessage(`${error.message} (serveur : ${new URL(url).host})`)
     else if (signUp && !data.session) setMessage('Vérifiez votre boîte e-mail pour confirmer.')
   }
 

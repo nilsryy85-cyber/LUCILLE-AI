@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://lucille-api.lucille-edu.workers.dev'
+const API_URL = 'https://lucille-api.lucille-edu.workers.dev'
 
 async function askLucille(messages: Message[]): Promise<string> {
   const { data } = await supabase!.auth.getSession()

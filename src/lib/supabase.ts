@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 
-// Valeurs publiques (protégées par les règles RLS) ; un fichier .env peut les remplacer.
-const url = import.meta.env.VITE_SUPABASE_URL || 'https://edwpgolakkpesxncnvxz.supabase.co'
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_zM_P-begKTZa-OkDuFeKsQ_DpWKKc4i'
+// Valeurs publiques (protégées par les règles RLS), fixées ici pour qu'un .env ajouté par l'hébergeur ne les remplace pas.
+export const url = 'https://edwpgolakkpesxncnvxz.supabase.co'
+const key = 'sb_publishable_zM_P-begKTZa-OkDuFeKsQ_DpWKKc4i'
 
-export const supabase = url && key ? createClient(url, key) : null
+export const supabase = createClient(url, key)

@@ -4,10 +4,7 @@ Plateforme d'apprentissage adaptatif. Première version : droit et science polit
 
 ## Démarrage
 
-1. Créer un projet Supabase.
-2. Exécuter dans l'éditeur SQL `supabase/migrations/0001_init.sql`, puis `0002_quota.sql`.
-3. Copier `.env.example` en `.env` et remplir l'URL et la clé publique (anon).
-4. `npm install` puis `npm run dev`.
+`npm install` puis `npm run dev`. Les adresses publiques de Supabase et du Worker sont dans le code.
 
 ## État
 
