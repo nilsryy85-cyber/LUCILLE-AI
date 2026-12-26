@@ -5,7 +5,10 @@ import Auth from './pages/Auth'
 import Profile from './pages/Profile'
 import Chat from './pages/Chat'
 import Library from './pages/Library'
-import Quiz from './pages/Quiz'
+import Learning from './pages/Learning'
+import Planning from './pages/Planning'
+import Progress from './pages/Progress'
+import Revisions from './pages/Revisions'
 import Header, { type Page } from './Header'
 
 function readTheme() {
@@ -64,8 +67,14 @@ export default function App() {
       <main className="content">
         {page === 'profil' ? (
           <Profile key={session.user.id} userId={session.user.id} />
-        ) : page === 'quiz' ? (
-          <Quiz userId={session.user.id} />
+        ) : page === 'apprentissages' ? (
+          <Learning />
+        ) : page === 'programme' ? (
+          <Planning />
+        ) : page === 'progression' ? (
+          <Progress />
+        ) : page === 'revisions' ? (
+          <Revisions userId={session.user.id} />
         ) : page === 'textes' ? (
           <Library userId={session.user.id} />
         ) : (

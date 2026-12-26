@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 
-const EMPTY = { level: '', country: '', subjects: 'Droit constitutionnel, Science politique', goals: '' }
+const EMPTY = { level: '', country: '', subjects: 'Droit constitutionnel, Science politique', goals: '', difficulties: '', habits: '' }
 type Field = keyof typeof EMPTY
 
 const LABELS: Record<Field, string> = {
@@ -9,6 +9,8 @@ const LABELS: Record<Field, string> = {
   country: 'Pays',
   subjects: 'Matières',
   goals: 'Objectifs',
+  difficulties: 'Difficultés',
+  habits: 'Habitudes et temps disponible',
 }
 
 export default function Profile({ userId }: { userId: string }) {
@@ -19,7 +21,7 @@ export default function Profile({ userId }: { userId: string }) {
   useEffect(() => {
     supabase!
       .from('learner_profiles')
-      .select('level, country, subjects, goals')
+      .select('level, country, subjects, goals, difficulties, habits')
       .eq('user_id', userId)
       .maybeSingle()
       .then(({ data, error }) => {

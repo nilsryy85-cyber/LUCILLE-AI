@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { API_URL } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
@@ -13,7 +13,7 @@ function shuffle(q: Question): Question {
   return { ...q, choix: order.map((i) => q.choix[i]), bonne: order.indexOf(q.bonne) }
 }
 
-export default function Quiz({ userId }: { userId: string }) {
+export default function Quiz({ userId, top }: { userId: string; top?: ReactNode }) {
   const [topic, setTopic] = useState('')
   const [questions, setQuestions] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -101,6 +101,7 @@ export default function Quiz({ userId }: { userId: string }) {
 
   return (
     <div className="scroll">
+      {top}
       {current ? (
         <section className="card glass">
           <p className="hint">Question {index + 1} sur {questions.length}</p>

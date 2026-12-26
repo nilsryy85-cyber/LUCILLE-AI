@@ -205,7 +205,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
           <div className="card glass" role="status">
             <h2 className="title">On reprend à {renewal()}</h2>
             <p className="hint">Mes réponses du jour sont épuisées, mais tu peux continuer à travailler. Ton historique reste ouvert.</p>
-            <button type="button" className="btn" onClick={() => onPage('quiz')}>Refaire un quiz</button>
+            <button type="button" className="btn" onClick={() => onPage('revisions')}>Réviser mes cartes et quiz</button>
             <button type="button" className="btn" onClick={() => onPage('textes')}>Lire les textes</button>
           </div>
         )}

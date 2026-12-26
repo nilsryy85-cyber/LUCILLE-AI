@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import {
-  BookIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, QuizIcon, SettingsIcon, ThemeIcon, UserIcon,
+  BookIcon, CalendarIcon, CapIcon, CardsIcon, ChartIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
 } from './Icons'
 
-export type Page = 'chat' | 'quiz' | 'textes' | 'profil'
+export type Page = 'chat' | 'apprentissages' | 'programme' | 'revisions' | 'progression' | 'textes' | 'profil'
 
 const PAGES = [
   { id: 'chat', label: 'Conversation', Icon: ChatIcon },
-  { id: 'quiz', label: 'Quiz et diagnostic', Icon: QuizIcon },
-  { id: 'textes', label: 'Cours et textes', Icon: BookIcon },
-  { id: 'profil', label: 'Profil', Icon: UserIcon },
+  { id: 'apprentissages', label: 'Mes apprentissages', Icon: CapIcon },
+  { id: 'programme', label: 'Mon programme', Icon: CalendarIcon },
+  { id: 'revisions', label: 'Mes révisions', Icon: CardsIcon },
+  { id: 'progression', label: 'Ma progression', Icon: ChartIcon },
+  { id: 'textes', label: 'Ma bibliothèque', Icon: BookIcon },
+  { id: 'profil', label: 'Mon profil', Icon: UserIcon },
 ] as const
 
 type Conversation = { id: string; title: string | null }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { splitArticles, type Article } from '../lib/articles'
 import { supabase } from '../lib/supabase'
 import { API_URL } from '../lib/api'
+import Notes from '../Notes'
 
 type LegalText = { id: string; title: string; source: string | null }
 
@@ -105,7 +106,7 @@ export default function Library({ userId }: { userId: string }) {
   return (
     <div className="scroll">
       <section className="card glass">
-        <h2 className="title">Cours et textes</h2>
+        <h2 className="title">Textes de référence</h2>
         {texts.length === 0 && <p className="hint">Aucun texte pour le moment.</p>}
         {texts.map((t) => (
           <div key={t.id} className="rows">
@@ -118,6 +119,7 @@ export default function Library({ userId }: { userId: string }) {
           </div>
         ))}
       </section>
+      <Notes />
       {admin && (
         <form onSubmit={analyse} className="card glass">
           <h2 className="title">Ajouter un texte</h2>
