@@ -43,7 +43,7 @@ language sql stable security invoker set search_path = ''
 as $$
   with q as (
     select
-      nullif(replace(plainto_tsquery('french'::regconfig, question)::text, '&', '|'), '')::tsquery as words,
+      nullif(replace(plainto_tsquery('french'::regconfig, regexp_replace(lower(question), '\marticles?\M', ' ', 'g'))::text, '&', '|'), '')::tsquery as words,
       replace((regexp_match(lower(question), 'art(?:icle|\.)\s*(premier|\d+)'))[1], 'premier', '1') as num
   )
   select t.title, a.number, a.content
