@@ -30,6 +30,15 @@ export default function Library({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
+  const [content, setContent] = useState<Record<string, string[]>>({})
+
+  async function read(id: string) {
+    const { data, error } = await supabase.from('legal_articles').select('content').eq('text_id', id)
+      .order('position').limit(1000)
+    if (error) setMessage(error.message)
+    else setContent((all) => ({ ...all, [id]: data.map((a) => a.content) }))
+  }
+
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('legal_texts').select('id, title, source').order('created_at')
     if (error) setMessage(error.message)
@@ -99,8 +108,12 @@ export default function Library({ userId }: { userId: string }) {
         <h2 className="title">Cours et textes</h2>
         {texts.length === 0 && <p className="hint">Aucun texte pour le moment.</p>}
         {texts.map((t) => (
-          <div key={t.id} className="entry">
-            <span>{t.title}</span>
+          <div key={t.id} className="rows">
+            <details className="entry-text" onToggle={(e) => e.currentTarget.open && read(t.id)}>
+              <summary>{t.title}</summary>
+              {content[t.id] === undefined && <p className="hint">Chargement…</p>}
+              {content[t.id]?.map((a, i) => <p key={i} className="article">{a}</p>)}
+            </details>
             {admin && <button className="link" onClick={() => remove(t)}>Supprimer</button>}
           </div>
         ))}

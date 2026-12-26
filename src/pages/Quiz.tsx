@@ -3,7 +3,9 @@ import { API_URL } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
 type Question = { question: string; choix: string[]; bonne: number; explication: string }
-type Result = { topic: string; score: number; total: number }
+type Result = { topic: string; score: number; total: number; questions: Question[] | null }
+
+const plain = (text: string) => text.replace(/\*/g, '')
 
 /** Mélange les choix pour que la bonne réponse ne soit pas toujours à la même place. */
 function shuffle(q: Question): Question {
@@ -22,7 +24,7 @@ export default function Quiz({ userId }: { userId: string }) {
   const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('quiz_results').select('topic, score, total')
+    const { data, error } = await supabase.from('quiz_results').select('topic, score, total, questions')
       .order('created_at', { ascending: false }).limit(100)
     if (error) setMessage(error.message)
     else setResults(data)
@@ -31,6 +33,14 @@ export default function Quiz({ userId }: { userId: string }) {
   useEffect(() => {
     load()
   }, [load])
+
+  function play(list: Question[]) {
+    setQuestions(list.map(shuffle))
+    setIndex(0)
+    setScore(0)
+    setPicked(null)
+    setMessage('')
+  }
 
   async function start(event: FormEvent) {
     event.preventDefault()
@@ -48,10 +58,7 @@ export default function Quiz({ userId }: { userId: string }) {
       const body = await response.json()
       if (!response.ok) throw new Error(body.error)
       if (body.refus) return setMessage(body.refus)
-      setQuestions((body.questions as Question[]).map(shuffle))
-      setIndex(0)
-      setScore(0)
-      setPicked(null)
+      play(body.questions)
     } catch (e) {
       setMessage((e as Error).message)
     } finally {
@@ -69,7 +76,7 @@ export default function Quiz({ userId }: { userId: string }) {
     setIndex(index + 1)
     if (index + 1 < questions.length) return
     const { error } = await supabase.from('quiz_results')
-      .insert({ topic: topic.trim(), score, total: questions.length })
+      .insert({ topic: topic.trim(), score, total: questions.length, questions })
     if (error) setMessage(error.message)
     else load()
   }
@@ -85,6 +92,10 @@ export default function Quiz({ userId }: { userId: string }) {
     .map((t) => ({ label: t.label, percent: Math.round((100 * t.score) / t.total) }))
     .sort((a, b) => a.percent - b.percent)
 
+  // Dernier quiz enregistré par thème, rejouable sans crédit.
+  const saved = new Map<string, Result>()
+  for (const r of results) if (r.questions && !saved.has(r.topic.toLowerCase())) saved.set(r.topic.toLowerCase(), r)
+
   const current = questions[index]
   const done = questions.length > 0 && !current
 
@@ -93,18 +104,18 @@ export default function Quiz({ userId }: { userId: string }) {
       {current ? (
         <section className="card glass">
           <p className="hint">Question {index + 1} sur {questions.length}</p>
-          <p className="question">{current.question}</p>
+          <p className="question">{plain(current.question)}</p>
           {current.choix.map((choice, i) => (
             <button key={i} disabled={picked !== null}
               className={`chip glass ${picked !== null && i === current.bonne ? 'good' : ''} ${picked === i && i !== current.bonne ? 'bad' : ''}`}
               onClick={() => answer(i)}>
               {picked !== null && i === current.bonne ? '✓ ' : picked === i ? '✗ ' : ''}
-              {choice}
+              {plain(choice)}
             </button>
           ))}
           {picked !== null && (
             <>
-              <p role="status" className="preview">{current.explication}</p>
+              <p role="status" className="preview">{plain(current.explication)}</p>
               <button className="btn" onClick={next}>{index + 1 < questions.length ? 'Suivante' : 'Voir mon résultat'}</button>
             </>
           )}
@@ -118,6 +129,17 @@ export default function Quiz({ userId }: { userId: string }) {
           <p className="hint">Un quiz compte comme une question du jour. Réponses à vérifier avec ton cours.</p>
           {message && <p role="status" className="error">{message}</p>}
         </form>
+      )}
+      {!current && saved.size > 0 && (
+        <section className="card glass">
+          <h2 className="title">Refaire sans crédit</h2>
+          {[...saved.values()].map((r) => (
+            <button key={r.topic} className="chip glass"
+              onClick={() => { setTopic(r.topic); play(r.questions!) }}>
+              {r.topic}
+            </button>
+          ))}
+        </section>
       )}
       {!current && diagnostic.length > 0 && (
         <section className="card glass">

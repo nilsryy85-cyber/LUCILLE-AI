@@ -17,6 +17,7 @@ type Conversation = { id: string; title: string | null }
 type Section = 'history' | 'settings'
 
 type Props = {
+  thinking: boolean
   page: Page
   onPage: (page: Page) => void
   dark: boolean
@@ -26,7 +27,7 @@ type Props = {
   onOpenConversation: (id: string | null) => void
 }
 
-export default function Header({ page, onPage, dark, onToggleTheme, conversationId, onOpenConversation }: Props) {
+export default function Header({ thinking, page, onPage, dark, onToggleTheme, conversationId, onOpenConversation }: Props) {
   const [open, setOpen] = useState<'menu' | 'nav' | null>(null)
   const [section, setSection] = useState<Section | null>(null)
   const [history, setHistory] = useState<Conversation[] | null>(null)
@@ -113,7 +114,7 @@ export default function Header({ page, onPage, dark, onToggleTheme, conversation
           </div>
         </div>
 
-        <h1 className="brand">Lucille</h1>
+        <h1 className={`brand ${thinking ? 'thinking' : ''}`}>Lucille</h1>
 
         <div className="anchor">
           <button className="bubble glass" aria-label="Navigation" aria-expanded={open === 'nav'}

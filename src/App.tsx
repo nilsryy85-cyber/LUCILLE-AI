@@ -25,6 +25,7 @@ export default function App() {
   // undefined : reprendre la dernière discussion ; null : nouvelle discussion.
   const [conversationId, setConversationId] = useState<string | null | undefined>(undefined)
   const [chatKey, setChatKey] = useState(0)
+  const [thinking, setThinking] = useState(false)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -58,7 +59,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <Header page={page} onPage={setPage} dark={dark} onToggleTheme={() => setDark(!dark)}
+      <Header thinking={thinking} page={page} onPage={setPage} dark={dark} onToggleTheme={() => setDark(!dark)}
         conversationId={conversationId} onOpenConversation={openConversation} />
       <main className="content">
         {page === 'profil' ? (
@@ -68,7 +69,8 @@ export default function App() {
         ) : page === 'textes' ? (
           <Library userId={session.user.id} />
         ) : (
-          <Chat key={`${session.user.id}-${chatKey}`} initialId={conversationId} onConversation={setConversationId} />
+          <Chat key={`${session.user.id}-${chatKey}`} initialId={conversationId} onConversation={setConversationId}
+            onThinking={setThinking} onPage={setPage} />
         )}
       </main>
     </div>

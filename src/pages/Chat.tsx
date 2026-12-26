@@ -3,6 +3,7 @@ import Formatted from '../Formatted'
 import { supabase } from '../lib/supabase'
 import { API_URL } from '../lib/api'
 import { ArrowUpIcon } from '../Icons'
+import type { Page } from '../Header'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
@@ -13,8 +14,17 @@ const SUGGESTIONS = [
   'Je stresse pour mes examens.',
 ]
 
+class QuotaError extends Error {}
+
+/** Heure locale du renouvellement (minuit UTC). */
+function renewal() {
+  const d = new Date()
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1))
+    .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
 async function askLucille(messages: Message[]): Promise<string> {
-  const { data } = await supabase!.auth.getSession()
+  const { data } = await supabase.auth.getSession()
   const response = await fetch(API_URL, {
     method: 'POST',
     headers: {
@@ -24,6 +34,7 @@ async function askLucille(messages: Message[]): Promise<string> {
     body: JSON.stringify({ messages: messages.slice(-20) }),
   })
   const body = await response.json()
+  if (body.code === 'quota') throw new QuotaError()
   if (!response.ok) throw new Error(body.error)
   return body.answer
 }
@@ -31,14 +42,20 @@ async function askLucille(messages: Message[]): Promise<string> {
 type Props = {
   initialId: string | null | undefined
   onConversation: (id: string) => void
+  onThinking: (thinking: boolean) => void
+  onPage: (page: Page) => void
 }
 
-export default function Chat({ initialId, onConversation }: Props) {
+export default function Chat({ initialId, onConversation, onThinking, onPage }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
+  const [thinking, setThinking] = useState(false)
+  const [found, setFound] = useState<string[] | null>(null)
+  const [fresh, setFresh] = useState<Message | null>(null)
+  const [exhausted, setExhausted] = useState(false)
 
   const input = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -57,7 +74,7 @@ export default function Chat({ initialId, onConversation }: Props) {
     async function load() {
       let id = startId.current
       if (id === undefined) {
-        const last = await supabase!
+        const last = await supabase
           .from('conversations')
           .select('id')
           .order('created_at', { ascending: false })
@@ -67,7 +84,7 @@ export default function Chat({ initialId, onConversation }: Props) {
         id = last.data?.id ?? null
       }
       if (!id) return
-      const history = await supabase!
+      const history = await supabase
         .from('messages')
         .select('role, content')
         .eq('conversation_id', id)
@@ -85,10 +102,23 @@ export default function Chat({ initialId, onConversation }: Props) {
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [messages, busy])
+  }, [messages, thinking, found, exhausted])
+
+  useEffect(() => {
+    onThinking(thinking)
+    return () => onThinking(false)
+  }, [thinking, onThinking])
+
+  /** Montre les articles réellement trouvés pour cette question (recherche gratuite). */
+  async function lookUp(list: Message[]) {
+    setFound(null)
+    const question = list.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).reverse().join(' ')
+    const { data } = await supabase.rpc('search_articles', { question: question.slice(0, 1000), max_results: 4 })
+    if (alive.current) setFound((data ?? []).map((a: { title: string; number: string }) => `${a.title}, article ${a.number}`))
+  }
 
   async function save(id: string, message: Message) {
-    const { error } = await supabase!.from('messages').insert({ conversation_id: id, ...message })
+    const { error } = await supabase.from('messages').insert({ conversation_id: id, ...message })
     if (error) throw error
   }
 
@@ -97,6 +127,8 @@ export default function Chat({ initialId, onConversation }: Props) {
     const content = text.trim()
     if (!content || busy) return
     setBusy(true)
+    setThinking(true)
+    setExhausted(false)
     setError('')
     const previous = messages
     const question: Message = { role: 'user', content }
@@ -105,7 +137,7 @@ export default function Chat({ initialId, onConversation }: Props) {
     try {
       let id = conversationId
       if (!id) {
-        const created = await supabase!
+        const created = await supabase
           .from('conversations')
           .insert({ title: content.slice(0, 60) })
           .select('id')
@@ -115,23 +147,27 @@ export default function Chat({ initialId, onConversation }: Props) {
         setConversationId(id)
         if (alive.current) onConversation(id)
       }
+      lookUp([...previous, question])
       const answer: Message = { role: 'assistant', content: await askLucille([...previous, question]) }
       // Enregistrés après la réponse, pour ne pas garder de question orpheline en cas d'échec.
       await save(id, question)
       await save(id, answer)
+      setFresh(answer)
       setMessages([...previous, question, answer])
     } catch (e) {
       setMessages(previous)
       setText(content)
-      setError(e instanceof Error ? e.message : (e as { message: string }).message)
+      if (e instanceof QuotaError) setExhausted(true)
+      else setError(e instanceof Error ? e.message : (e as { message: string }).message)
     } finally {
+      setThinking(false)
       setBusy(false)
     }
   }
 
   return (
     <>
-      <div className="scroll" aria-live="polite">
+      <div className="scroll chat" aria-live="polite">
         {messages.length === 0 && !busy && (
           <div className="welcome">
             <h2 className="title">Coucou, je suis là.</h2>
@@ -148,21 +184,43 @@ export default function Chat({ initialId, onConversation }: Props) {
           </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role} ${m.role === 'assistant' ? 'glass' : ''}`}>
-            {m.role === 'user' ? m.content : <Formatted text={m.content} />}
+          <div key={i} className={`msg ${m.role}`}>
+            {m.role === 'user' ? m.content : <Formatted text={m.content} reveal={m === fresh} />}
           </div>
         ))}
-        {busy && <p className="hint">Un instant…</p>}
+        {thinking && (
+          <div className="thinking-card" role="status">
+            <p className="lead">Laisse-moi réfléchir…</p>
+            <p className="step">Je relis notre échange</p>
+            <p className="step" style={{ animationDelay: '0.5s' }}>
+              {found === null ? 'Je cherche dans les textes' : found.length
+                ? 'Je consulte :' : 'Aucun article trouvé : je réponds avec mes connaissances, à vérifier'}
+            </p>
+            {found?.map((article, i) => <p key={i} className="step">{article}</p>)}
+            <p className="step" style={{ animationDelay: '1.4s' }}>Je prépare ma réponse</p>
+          </div>
+        )}
+        {busy && !thinking && <p className="hint">J’ouvre la discussion…</p>}
+        {exhausted && (
+          <div className="card glass" role="status">
+            <h2 className="title">On reprend à {renewal()}</h2>
+            <p className="hint">Mes réponses du jour sont épuisées, mais tu peux continuer à travailler. Ton historique reste ouvert.</p>
+            <button type="button" className="btn" onClick={() => onPage('quiz')}>Refaire un quiz</button>
+            <button type="button" className="btn" onClick={() => onPage('textes')}>Lire les textes</button>
+          </div>
+        )}
         <div ref={end} />
       </div>
-      {error && <p role="alert" className="error">{error}</p>}
-      <form onSubmit={send} className="composer glass">
-        <input ref={input} aria-label="Ta question" placeholder="Parle à Lucille" maxLength={4000} value={text}
-          onChange={(e) => setText(e.target.value)} />
-        <button className="send" aria-label="Envoyer" disabled={busy}>
-          <ArrowUpIcon />
-        </button>
-      </form>
+      <div className="dock">
+        {error && <p role="alert" className="error">{error}</p>}
+        <form onSubmit={send} className="composer glass">
+          <input ref={input} aria-label="Ta question" placeholder="Parle à Lucille" maxLength={4000} value={text}
+            onChange={(e) => setText(e.target.value)} />
+          <button className="send" aria-label="Envoyer" disabled={busy}>
+            <ArrowUpIcon />
+          </button>
+        </form>
+      </div>
     </>
   )
 }
