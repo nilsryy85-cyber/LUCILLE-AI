@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import Formatted from '../Formatted'
 import { supabase } from '../lib/supabase'
 
 type Message = { role: 'user' | 'assistant'; content: string }
@@ -111,11 +112,11 @@ export default function Chat() {
           <p className="opacity-70">Posez une question de droit ou de science politique.</p>
         )}
         {messages.map((m, i) => (
-          <p key={i} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${
-            m.role === 'user' ? 'ml-auto bg-violet-600 text-white' : 'bg-slate-200 dark:bg-white/10'
+          <div key={i} className={`max-w-[92%] break-words rounded-2xl px-4 py-2 ${
+            m.role === 'user' ? 'ml-auto whitespace-pre-wrap bg-violet-600 text-white' : 'bg-slate-200 dark:bg-white/10'
           }`}>
-            {m.content}
-          </p>
+            {m.role === 'user' ? m.content : <Formatted text={m.content} />}
+          </div>
         ))}
         {busy && <p className="opacity-70">Un instant…</p>}
       </div>

@@ -17,7 +17,8 @@ const SYSTEM_PROMPT = `Tu es LUCILLE, tutrice en droit et science politique pour
 - Aucun texte vérifié ne t'est encore fourni : ne cite ni numéro d'article ni jurisprudence comme certain, et invite à vérifier dans le texte officiel.
 - Le droit dépend du pays : demande-le s'il est inconnu.
 - En science politique et sur les sujets débattus, présente les courants sans prendre parti.
-- Si tu ne sais pas, dis-le.`
+- Si tu ne sais pas, dis-le.
+- L'écran est un téléphone : phrases courtes, listes à puces, pas de tableaux.`
 
 const MAX_MESSAGES = 20
 const MAX_CHARS = 4000
