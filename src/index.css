@@ -123,3 +123,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #06b6d4; outline-
 .entry { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 .preview { white-space: pre-wrap; font-size: 0.8rem; margin: 0; padding: 0.7rem 0.9rem; border-radius: 1rem; border: 1px solid var(--line); }
 input[type='file'] { font-size: 0.8rem; max-width: 100%; }
+.question { margin: 0; font-weight: 600; font-size: 0.95rem; }
+.card .chip { max-width: none; flex: none; }
+.chip:disabled { opacity: 1; }
+.chip.good { border-color: #10b981; background: rgba(16, 185, 129, 0.16); }
+.chip.bad { border-color: #f43f5e; background: rgba(244, 63, 94, 0.16); }

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import {
-  BookIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
+  BookIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, QuizIcon, SettingsIcon, ThemeIcon, UserIcon,
 } from './Icons'
 
-export type Page = 'chat' | 'textes' | 'profil'
+export type Page = 'chat' | 'quiz' | 'textes' | 'profil'
 
 const PAGES = [
   { id: 'chat', label: 'Conversation', Icon: ChatIcon },
+  { id: 'quiz', label: 'Quiz et diagnostic', Icon: QuizIcon },
   { id: 'textes', label: 'Cours et textes', Icon: BookIcon },
   { id: 'profil', label: 'Profil', Icon: UserIcon },
 ] as const

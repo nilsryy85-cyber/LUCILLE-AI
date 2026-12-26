@@ -1,3 +1,4 @@
+import { parseQuiz, QUIZ_PROMPT } from './quiz'
 import { extract, sources } from './textes'
 
 export interface Env {
@@ -44,10 +45,10 @@ const MAX_CHARS = 4000
 
 type AiResult = { output?: { type: string; content?: { type: string; text: string }[] }[] }
 
-async function askWorkersAI(env: Env, messages: object[]) {
+async function askWorkersAI(env: Env, messages: object[], maxTokens: number) {
   if (!env.AI) return
   try {
-    const result = (await env.AI.run('@cf/openai/gpt-oss-120b', { input: messages, max_output_tokens: 1024 })) as AiResult
+    const result = (await env.AI.run('@cf/openai/gpt-oss-120b', { input: messages, max_output_tokens: maxTokens })) as AiResult
     return result.output
       ?.filter((o) => o.type === 'message')
       .flatMap((o) => o.content ?? [])
@@ -61,8 +62,8 @@ async function askWorkersAI(env: Env, messages: object[]) {
 type Provider = { url: string; model: string; key: string }
 
 /** Essaie chaque modèle dans l'ordre ; passe au suivant en cas de quota atteint ou de panne. */
-async function askProviders(env: Env, messages: object[]) {
-  const direct = await askWorkersAI(env, messages)
+async function askProviders(env: Env, messages: object[], maxTokens: number) {
+  const direct = await askWorkersAI(env, messages, maxTokens)
   if (direct) return { answer: direct }
 
   let limited = false
@@ -78,7 +79,7 @@ async function askProviders(env: Env, messages: object[]) {
       const res = await fetch(p.url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: p.model, max_tokens: 1024, messages }),
+        body: JSON.stringify({ model: p.model, max_tokens: maxTokens, messages }),
         signal: AbortSignal.timeout(30_000),
       })
       if (res.ok) {
@@ -138,10 +139,16 @@ export default {
 
     // Les deux dernières questions, pour garder le sujet d'une relance.
     const question = list.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).reverse().join(' ')
+    const quiz = new URL(request.url).pathname === '/quiz'
+    const system = (quiz ? QUIZ_PROMPT : SYSTEM_PROMPT) + (await sources(env, authorization, question))
     const result = await askProviders(env, [
-      { role: 'system', content: SYSTEM_PROMPT + (await sources(env, authorization, question)) },
+      { role: 'system', content: system },
       ...list.map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) })),
-    ])
+    ], quiz ? 3000 : 1024)
+    if (result.answer && quiz) {
+      const parsed = parseQuiz(result.answer)
+      return parsed ? reply(parsed) : reply({ error: 'Le quiz n’a pas pu être préparé, réessaie.' }, 502)
+    }
     if (result.answer) return reply({ answer: result.answer })
     return result.limited
       ? reply({ error: 'Limite atteinte, réessayez plus tard.' }, 429)

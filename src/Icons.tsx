@@ -18,4 +18,5 @@ export const SettingsIcon = icon('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5
 export const LogoutIcon = icon('M9 4H5v16h4M15 8l4 4-4 4M19 12H10')
 export const PlusIcon = icon('M12 5v14M5 12h14')
 export const ThemeIcon = icon('M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z')
+export const QuizIcon = icon('M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.1M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z')
 export const ArrowUpIcon = icon('M12 19V5M6 11l6-6 6 6')
