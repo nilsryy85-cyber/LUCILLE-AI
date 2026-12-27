@@ -1,24 +1,21 @@
 import { parseQuiz, QUIZ_PROMPT } from './quiz'
 import { openRoom, ROOM_PROMPT } from './room'
 import { pickSkills, SKILLS_INDEX } from './skills'
+import type { AiBinding, Message } from './providers'
+import { admin, classify, hash, keyOf, load, plan, rpc, run } from './router'
 import { extract, sources } from './textes'
 
 export interface Env {
   SUPABASE_URL: string
   SUPABASE_ANON_KEY: string
   ALLOWED_ORIGIN: string
-  // Liste JSON ordonnée : [{"url":"...","model":"...","key":"NOM_DU_SECRET"}]
-  AI_PROVIDERS: string
-  DAILY_LIMIT: string // questions par utilisateur et par jour
-  AI?: {
-    run(model: string, input: object): Promise<unknown>
+  // Secret du serveur : chiffre les clés des fournisseurs et protège la comptabilité.
+  LUCILLE_SECRET?: string
+  DAILY_LIMIT: string // valeur de secours, le réglage est dans l'administration
+  AI?: AiBinding & {
     toMarkdown?(file: { name: string; blob: Blob }): Promise<{ format: string; data?: string }>
   } // Workers AI, sans clé
-  // Les secrets (clés API) sont lus par leur nom et ne vont jamais dans le dépôt.
-  [secret: string]: unknown
 }
-
-type Message = { role: 'user' | 'assistant'; content: string }
 
 const SYSTEM_PROMPT = `Tu es LUCILLE, compagne d'études en droit et science politique, surtout du Cameroun et de la France. Parle comme un alter ego de l'étudiant : chaleureux, simple, direct, en français. Tutoie toujours l'étudiant.
 
@@ -54,57 +51,11 @@ const MAX_MESSAGES = 20
 const MAX_CHARS = 12000 // la demande en cours : un arrêt ou un cours collé
 const MAX_HISTORY_CHARS = 5000
 
-type AiResult = { output?: { type: string; content?: { type: string; text: string }[] }[] }
-
-async function askWorkersAI(env: Env, messages: object[], maxTokens: number) {
-  if (!env.AI) return
-  try {
-    const result = (await env.AI.run('@cf/openai/gpt-oss-120b', { input: messages, max_output_tokens: maxTokens })) as AiResult
-    return result.output
-      ?.filter((o) => o.type === 'message')
-      .flatMap((o) => o.content ?? [])
-      .map((c) => c.text)
-      .join('')
-  } catch (e) {
-    console.warn('Workers AI indisponible', e)
-  }
-}
-
-type Provider = { url: string; model: string; key: string }
-
-/** Essaie chaque modèle dans l'ordre ; passe au suivant en cas de quota atteint ou de panne. */
-async function askProviders(env: Env, messages: object[], maxTokens: number) {
-  const direct = await askWorkersAI(env, messages, maxTokens)
-  if (direct) return { answer: direct }
-
-  let limited = false
-  let providers: Provider[] = []
-  try {
-    providers = JSON.parse(env.AI_PROVIDERS || '[]')
-  } catch {
-    console.error('AI_PROVIDERS invalide')
-  }
-  for (const p of providers) {
-    if (!env[p.key]) continue
-    try {
-      const res = await fetch(p.url, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: p.model, max_tokens: maxTokens, messages }),
-        signal: AbortSignal.timeout(30_000),
-      })
-      if (res.ok) {
-        const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-        const answer = data.choices?.[0]?.message?.content
-        if (answer) return { answer }
-      }
-      if (res.status === 429) limited = true
-      console.warn(`Modèle ${p.model} indisponible (${res.status})`)
-    } catch (e) {
-      console.warn(`Modèle ${p.model} injoignable`, e)
-    }
-  }
-  return { limited }
+/** Salutations et remerciements : réponse immédiate, sans IA ni crédit. */
+function local(text: string) {
+  const t = text.trim().toLowerCase().replace(/[!.\s]+$/g, '')
+  if (/^(bonjour|bonsoir|salut|coucou|hello)( lucille)?$/.test(t)) return 'Coucou ! Droit, science politique, méthode ou coup de mou : on commence par quoi ?'
+  if (/^(merci|merci beaucoup)( lucille)?$/.test(t)) return 'Avec plaisir. Je reste là si tu veux creuser.'
 }
 
 const PROFILE_LABELS = { level: 'Niveau', country: 'Pays', subjects: 'Matières', goals: 'Objectifs', difficulties: 'Difficultés', habits: 'Habitudes' }
@@ -149,7 +100,8 @@ export default {
 
     if (new URL(request.url).pathname === '/extract') return extract(request, env, authorization, reply)
 
-    const body = (await request.json().catch(() => null)) as { messages?: unknown; room?: unknown; topic?: unknown } | null
+    const body = (await request.json().catch(() => null)) as { messages?: unknown; room?: unknown; topic?: unknown; action?: string; provider?: string; key?: string } | null
+    if (new URL(request.url).pathname === '/admin') return admin(env, authorization, body ?? {}, reply)
     const list = Array.isArray(body?.messages) ? body.messages.slice(-MAX_MESSAGES) : []
     if (list.length === 0 || !list.every(isMessage)) return reply({ error: 'Requête invalide' }, 400)
     if (list[list.length - 1].content.length > MAX_CHARS) return reply({ error: 'Message trop long' }, 413)
@@ -161,31 +113,53 @@ export default {
       if (!room) return reply({ error: 'Séance inaccessible' }, 403)
     }
 
-    // La base compte avec le jeton de l'utilisateur ; en cas d'erreur, on bloque.
-    const quota = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/consume_question`, {
-      method: 'POST',
-      headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ daily_limit: Number(env.DAILY_LIMIT) || 5 }),
-    })
-    if (!quota.ok) return reply({ error: 'Quota indisponible' }, 503)
-    if ((await quota.json()) !== true) return reply({ code: 'quota', error: 'Tes crédits du jour sont utilisés. Historique, textes et quiz déjà faits restent ouverts.' }, 429)
+    const quiz = new URL(request.url).pathname === '/quiz'
+    const last = list[list.length - 1].content
+    const greeting = !room && !quiz ? local(last) : undefined
+    if (greeting) return reply({ answer: greeting })
 
     // Les deux dernières questions, pour garder le sujet d'une relance.
-    const question = list.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).reverse().join(' ')
-    const quiz = new URL(request.url).pathname === '/quiz'
     const asked = list.filter((m) => m.role === 'user')
-    const skills = pickSkills(asked.at(-1)?.content ?? '', asked.at(-2)?.content)
+    const question = asked.slice(-2).map((m) => m.content).reverse().join(' ')
+    const skills = pickSkills(last, asked.at(-2)?.content)
     // En séance, la réponse est lue par le groupe : ni profil personnel ni document long.
     const instructions = quiz
       ? QUIZ_PROMPT
       : SYSTEM_PROMPT + SKILLS_INDEX + (room ? ROOM_PROMPT : skills.text + (await profile(env, authorization)))
     const system = instructions + (await sources(env, authorization, question))
-    const result = await askProviders(env, [
-      { role: 'system', content: system },
-      ...(room
-        ? [{ role: 'user', content: `${room.context}\n\nQUESTION DE ${room.name}\n${question}` }]
-        : list.map((m, i) => ({ role: m.role, content: m.content.slice(0, i === list.length - 1 ? MAX_CHARS : MAX_HISTORY_CHARS) }))),
-    ], quiz ? 3000 : skills.long && !room ? 4000 : 1500)
+    // Même contexte pour tous les fournisseurs ; les plus vieux échanges sont retirés pour économiser.
+    const messages: Message[] = room
+      ? [{ role: 'user', content: `${room.context}\n\nQUESTION DE ${room.name}\n${question}` }]
+      : list.map((m, i) => ({ role: m.role, content: m.content.slice(0, i === list.length - 1 ? MAX_CHARS : MAX_HISTORY_CHARS) }))
+    let size = messages.reduce((n, m) => n + m.content.length, 0)
+    while (messages.length > 1 && size > 24_000) size -= messages.shift()!.content.length
+
+    const ctx = await load(env, authorization)
+    if (ctx.recent > ctx.settings.per_minute) return reply({ error: 'Doucement ! Attends une minute avant de continuer.' }, 429)
+
+    // Une question de cours isolée déjà traitée dans le même contexte ne coûte rien.
+    const reusable = ctx.settings.cache && !room && !quiz && list.length === 1 && last.length < 300 && !/(^|\s)(je|j['’]|mon|ma|mes|moi)/i.test(last)
+    const cacheKey = reusable ? await hash(`${system}\n${last.trim().toLowerCase()}`) : ''
+    if (reusable) {
+      const cached = await rpc(env, authorization, 'ai_cache_io', { p_secret: env.LUCILLE_SECRET, p_hash: cacheKey })
+      if (cached) return reply({ answer: cached })
+    }
+
+    const task = classify(last, quiz)
+    const maxTokens = quiz ? 3000 : skills.long && !room ? 4000 : 1500
+    const candidates = plan(ctx, task, system.length + size, maxTokens)
+    // Personne n'est disponible : on le dit sans toucher aux crédits.
+    if (!candidates.length) return reply({ code: 'ai_off', error: 'L’IA est momentanément indisponible. Ton historique, tes textes, fiches et quiz restent ouverts.' }, 503)
+
+    // La base compte avec le jeton de l'utilisateur ; en cas d'erreur, on bloque.
+    const allowed = await rpc(env, authorization, 'consume_question', { daily_limit: ctx.settings.daily_limit || Number(env.DAILY_LIMIT) || 5 })
+    if (allowed === undefined) return reply({ error: 'Quota indisponible' }, 503)
+    if (allowed !== true) return reply({ code: 'quota', error: 'Tes crédits du jour sont utilisés. Historique, textes et quiz déjà faits restent ouverts.' }, 429)
+
+    const result = await run(ctx, candidates, { task, system, messages, maxTokens }, { key: keyOf(env), ai: env.AI })
+    if (env.LUCILLE_SECRET)
+      await rpc(env, authorization, 'ai_record', { p_secret: env.LUCILLE_SECRET, p_calls: result.calls, p_states: result.states, p_events: result.events, p_refund: !result.answer })
+    if (result.answer && reusable) await rpc(env, authorization, 'ai_cache_io', { p_secret: env.LUCILLE_SECRET, p_hash: cacheKey, p_answer: result.answer })
     if (result.answer && quiz) {
       const parsed = parseQuiz(result.answer)
       return parsed ? reply(parsed) : reply({ error: 'Le quiz n’a pas pu être préparé, réessaie.' }, 502)
@@ -197,8 +171,8 @@ export default {
       return posted ? reply({ answer: result.answer }) : reply({ error: 'La séance est terminée.' }, 409)
     }
     if (result.answer) return reply({ answer: result.answer })
-    return result.limited
-      ? reply({ error: 'Limite atteinte, réessayez plus tard.' }, 429)
-      : reply({ error: "Le service d'IA est indisponible." }, 502)
+    return result.failure?.kind === 'refused'
+      ? reply({ error: 'Je ne peux pas répondre à cette demande.' }, 422)
+      : reply({ code: 'ai_off', error: 'L’IA ne répond pas pour le moment. Ton crédit n’a pas été compté.' }, 503)
   },
 }

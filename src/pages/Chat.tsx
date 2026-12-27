@@ -16,6 +16,7 @@ const SUGGESTIONS = [
 ]
 
 class QuotaError extends Error {}
+class OffError extends Error {}
 
 /** Heure locale du renouvellement (minuit UTC). */
 function renewal() {
@@ -36,6 +37,7 @@ async function askLucille(messages: Message[]): Promise<string> {
   })
   const body = await response.json()
   if (body.code === 'quota') throw new QuotaError()
+  if (body.code === 'ai_off') throw new OffError(body.error)
   if (!response.ok) throw new Error(body.error)
   return body.answer
 }
@@ -57,6 +59,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
   const [found, setFound] = useState<string[] | null>(null)
   const [fresh, setFresh] = useState<Message | null>(null)
   const [exhausted, setExhausted] = useState(false)
+  const [off, setOff] = useState('')
 
   const [kept, setKept] = useState<number[]>([])
   const input = useRef<HTMLTextAreaElement>(null)
@@ -104,7 +107,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [messages, thinking, found, exhausted])
+  }, [messages, thinking, found, exhausted, off])
 
   useEffect(() => {
     onThinking(thinking)
@@ -145,6 +148,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
     setBusy(true)
     setThinking(true)
     setExhausted(false)
+    setOff('')
     setError('')
     const previous = messages
     const question: Message = { role: 'user', content }
@@ -174,6 +178,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
       setMessages(previous)
       setText(content)
       if (e instanceof QuotaError) setExhausted(true)
+      else if (e instanceof OffError) setOff(e.message)
       else setError(e instanceof Error ? e.message : (e as { message: string }).message)
     } finally {
       setThinking(false)
@@ -227,10 +232,10 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
           </div>
         )}
         {busy && !thinking && <p className="hint">J’ouvre la discussion…</p>}
-        {exhausted && (
+        {(exhausted || off) && (
           <div className="card glass" role="status">
-            <h2 className="title">On reprend à {renewal()}</h2>
-            <p className="hint">Mes réponses du jour sont épuisées, mais tu peux continuer à travailler. Ton historique reste ouvert.</p>
+            <h2 className="title">{off ? 'Je fais une pause' : `On reprend à ${renewal()}`}</h2>
+            <p className="hint">{off || 'Mes réponses du jour sont épuisées, mais tu peux continuer à travailler. Ton historique reste ouvert.'}</p>
             <button type="button" className="btn" onClick={() => onPage('revisions')}>Réviser mes cartes et quiz</button>
             <button type="button" className="btn" onClick={() => onPage('textes')}>Lire les textes</button>
           </div>

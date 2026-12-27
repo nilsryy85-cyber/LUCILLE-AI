@@ -4,7 +4,7 @@ import {
   BookIcon, CalendarIcon, CapIcon, CardsIcon, ChartIcon, GroupIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
 } from './Icons'
 
-export type Page = 'chat' | 'apprentissages' | 'programme' | 'revisions' | 'progression' | 'groupes' | 'textes' | 'profil'
+export type Page = 'chat' | 'apprentissages' | 'programme' | 'revisions' | 'progression' | 'groupes' | 'textes' | 'profil' | 'moteur'
 
 const PAGES = [
   { id: 'chat', label: 'Conversation', Icon: ChatIcon },
@@ -36,7 +36,12 @@ export default function Header({ thinking, page, onPage, dark, onToggleTheme, co
   const [section, setSection] = useState<Section | null>(null)
   const [history, setHistory] = useState<Conversation[] | null>(null)
   const [error, setError] = useState('')
-  const Current = PAGES.find((p) => p.id === page)!.Icon
+  const Current = PAGES.find((p) => p.id === page)?.Icon ?? SettingsIcon
+  const [admin, setAdmin] = useState(false)
+
+  useEffect(() => {
+    supabase.rpc('is_admin').then(({ data }) => setAdmin(data === true))
+  }, [])
 
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null)
@@ -108,6 +113,12 @@ export default function Header({ thinking, page, onPage, dark, onToggleTheme, co
                     <ThemeIcon />
                     {dark ? 'Passer au thème clair' : 'Passer au thème sombre'}
                   </button>
+                  {admin && (
+                    <button className="row" onClick={() => { onPage('moteur'); setOpen(null) }}>
+                      <SettingsIcon />
+                      Moteur IA
+                    </button>
+                  )}
                 </div>
               )}
               <button className="row" onClick={() => supabase.auth.signOut()}>

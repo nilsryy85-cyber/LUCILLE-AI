@@ -9,6 +9,7 @@ import Groups from './pages/Groups'
 import Learning from './pages/Learning'
 import Planning from './pages/Planning'
 import Progress from './pages/Progress'
+import Engine from './pages/Engine'
 import Revisions from './pages/Revisions'
 import Header, { type Page } from './Header'
 
@@ -74,6 +75,8 @@ export default function App() {
           <Planning />
         ) : page === 'groupes' ? (
           <Groups userId={session.user.id} />
+        ) : page === 'moteur' ? (
+          <Engine />
         ) : page === 'progression' ? (
           <Progress />
         ) : page === 'revisions' ? (
