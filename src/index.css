@@ -236,3 +236,6 @@ select { font: inherit; color: var(--ink); } option { background: var(--bg); col
   #print.fiche h3 { font-size: 11.5pt; color: #5b21b6; }
   #print.fiche th { background: #ede9fe; }
 }
+
+details.rows > :not(summary) { margin-top: 0.5rem; }
+details.rows > .btn, details.rows > .field { display: block; width: 100%; }
