@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import ShareButton from '../ShareButton'
 import { API_URL } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
@@ -20,14 +21,18 @@ export default function Quiz({ userId, top }: { userId: string; top?: ReactNode 
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [results, setResults] = useState<Result[]>([])
+  const [received, setReceived] = useState<Result[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('quiz_results').select('topic, score, total, questions')
       .order('created_at', { ascending: false }).limit(100)
-    if (error) setMessage(error.message)
-    else setResults(data)
+    if (error) return setMessage(error.message)
+    // Les quiz reçus d'un camarade, pas encore joués, se rejouent aussi.
+    const received = await supabase.from('saved_quizzes').select('topic, questions').order('created_at', { ascending: false }).limit(50)
+    setResults(data)
+    setReceived(received.data ?? [])
   }, [])
 
   useEffect(() => {
@@ -94,7 +99,7 @@ export default function Quiz({ userId, top }: { userId: string; top?: ReactNode 
 
   // Dernier quiz enregistré par thème, rejouable sans crédit.
   const saved = new Map<string, Result>()
-  for (const r of results) if (r.questions && !saved.has(r.topic.toLowerCase())) saved.set(r.topic.toLowerCase(), r)
+  for (const r of [...results, ...received]) if (r.questions && !saved.has(r.topic.toLowerCase())) saved.set(r.topic.toLowerCase(), r)
 
   const current = questions[index]
   const done = questions.length > 0 && !current
@@ -135,10 +140,12 @@ export default function Quiz({ userId, top }: { userId: string; top?: ReactNode 
         <section className="card glass">
           <h2 className="title">Refaire sans crédit</h2>
           {[...saved.values()].map((r) => (
-            <button key={r.topic} className="chip glass"
-              onClick={() => { setTopic(r.topic); play(r.questions!) }}>
-              {r.topic}
-            </button>
+            <div key={r.topic} className="rows">
+              <button className="chip glass" onClick={() => { setTopic(r.topic); play(r.questions!) }}>
+                {r.topic}
+              </button>
+              <ShareButton kind="quiz" title={r.topic} payload={{ questions: r.questions }} />
+            </div>
           ))}
         </section>
       )}

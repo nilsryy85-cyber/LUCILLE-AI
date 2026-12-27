@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { review, today } from '../lib/plan'
 import { useRows } from '../lib/useRows'
+import ShareButton from '../ShareButton'
 import Quiz from './Quiz'
 
 type Card = { id: number; subject: string; front: string; back: string; box: number; due: string }
@@ -78,6 +79,8 @@ export default function Revisions({ userId }: { userId: string }) {
       {rows.length > 0 && (
         <section className="card glass">
           <h2 className="title">Toutes mes cartes</h2>
+          <ShareButton kind="cards" title="Fiches partagées" label="Partager tout le paquet"
+            payload={{ cards: rows.map(({ front, back, subject }) => ({ front, back, subject })) }} />
           {rows.map((c) => (
             <div key={c.id} className="entry">
               <span>{c.front}</span>

@@ -203,3 +203,7 @@ details.entry-text summary { cursor: pointer; }
 .bar::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
 .bar::-moz-progress-bar { background: var(--accent); }
 .rail button { flex: none; }
+.code { letter-spacing: 0.08em; margin-left: 0.4rem; user-select: all; }
+.card.post { padding: 0.9rem 1.1rem; gap: 0.4rem; }
+.card.post .article { margin: 0; font-size: 0.9rem; }
+select.field { appearance: none; -webkit-appearance: none; }

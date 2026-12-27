@@ -1,4 +1,5 @@
 import { parseQuiz, QUIZ_PROMPT } from './quiz'
+import { openRoom, ROOM_PROMPT } from './room'
 import { extract, sources } from './textes'
 
 export interface Env {
@@ -131,10 +132,17 @@ export default {
 
     if (new URL(request.url).pathname === '/extract') return extract(request, env, authorization, reply)
 
-    const body = (await request.json().catch(() => null)) as { messages?: unknown } | null
+    const body = (await request.json().catch(() => null)) as { messages?: unknown; room?: unknown; topic?: unknown } | null
     const list = Array.isArray(body?.messages) ? body.messages.slice(-MAX_MESSAGES) : []
     if (list.length === 0 || !list.every(isMessage)) return reply({ error: 'Requête invalide' }, 400)
     if (list[list.length - 1].content.length > MAX_CHARS) return reply({ error: 'Message trop long' }, 413)
+
+    // Séance de groupe : vérifier l'accès avant de compter un crédit.
+    let room: Awaited<ReturnType<typeof openRoom>> = null
+    if (new URL(request.url).pathname === '/room') {
+      room = await openRoom(env, authorization, body!.room, ((await user.json()) as { id: string }).id)
+      if (!room) return reply({ error: 'Séance inaccessible' }, 403)
+    }
 
     // La base compte avec le jeton de l'utilisateur ; en cas d'erreur, on bloque.
     const quota = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/consume_question`, {
@@ -148,14 +156,22 @@ export default {
     // Les deux dernières questions, pour garder le sujet d'une relance.
     const question = list.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).reverse().join(' ')
     const quiz = new URL(request.url).pathname === '/quiz'
-    const system = (quiz ? QUIZ_PROMPT : SYSTEM_PROMPT) + (await sources(env, authorization, question))
+    const system = (quiz ? QUIZ_PROMPT : SYSTEM_PROMPT + (room ? ROOM_PROMPT : '')) + (await sources(env, authorization, question))
     const result = await askProviders(env, [
       { role: 'system', content: system },
-      ...list.map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) })),
+      ...(room
+        ? [{ role: 'user', content: `${room.context}\n\nQUESTION DE ${room.name}\n${question}` }]
+        : list.map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }))),
     ], quiz ? 3000 : 1024)
     if (result.answer && quiz) {
       const parsed = parseQuiz(result.answer)
       return parsed ? reply(parsed) : reply({ error: 'Le quiz n’a pas pu être préparé, réessaie.' }, 502)
+    }
+    if (result.answer && room) {
+      const topic = typeof body!.topic === 'string' ? body!.topic.slice(0, 150) : ''
+      const asked = await room.add({ author: room.name, topic, body: `À Lucille : ${list[list.length - 1].content}`.slice(0, 6000) })
+      const posted = asked.ok && (await room.add({ author: 'Lucille', topic, kind: 'lucille', body: result.answer.slice(0, 6000) })).ok
+      return posted ? reply({ answer: result.answer }) : reply({ error: 'La séance est terminée.' }, 409)
     }
     if (result.answer) return reply({ answer: result.answer })
     return result.limited

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import ShareButton from './ShareButton'
 import { useRows } from './lib/useRows'
 
 type Note = { id: number; title: string; body: string }
@@ -25,6 +26,7 @@ export default function Notes() {
             <summary>{n.title}</summary>
             <p className="article">{n.body}</p>
           </details>
+          <ShareButton kind="note" title={n.title} payload={{ body: n.body }} />
           <button type="button" className="link" onClick={() => window.confirm('Supprimer cette note ?') && remove(n.id)}>Retirer</button>
         </div>
       ))}

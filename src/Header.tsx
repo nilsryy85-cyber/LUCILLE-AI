@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import {
-  BookIcon, CalendarIcon, CapIcon, CardsIcon, ChartIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
+  BookIcon, CalendarIcon, CapIcon, CardsIcon, ChartIcon, GroupIcon, ChatIcon, CloseIcon, HistoryIcon, LogoutIcon, MenuIcon, PlusIcon, SettingsIcon, ThemeIcon, UserIcon,
 } from './Icons'
 
-export type Page = 'chat' | 'apprentissages' | 'programme' | 'revisions' | 'progression' | 'textes' | 'profil'
+export type Page = 'chat' | 'apprentissages' | 'programme' | 'revisions' | 'progression' | 'groupes' | 'textes' | 'profil'
 
 const PAGES = [
   { id: 'chat', label: 'Conversation', Icon: ChatIcon },
   { id: 'apprentissages', label: 'Mes apprentissages', Icon: CapIcon },
   { id: 'programme', label: 'Mon programme', Icon: CalendarIcon },
   { id: 'revisions', label: 'Mes révisions', Icon: CardsIcon },
+  { id: 'groupes', label: 'Réviser à plusieurs', Icon: GroupIcon },
   { id: 'progression', label: 'Ma progression', Icon: ChartIcon },
   { id: 'textes', label: 'Ma bibliothèque', Icon: BookIcon },
   { id: 'profil', label: 'Mon profil', Icon: UserIcon },

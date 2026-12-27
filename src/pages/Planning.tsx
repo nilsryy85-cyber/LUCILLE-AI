@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import ShareButton from '../ShareButton'
 import { addDays, buildPlan, frDay, today } from '../lib/plan'
 import { supabase } from '../lib/supabase'
 import { useRows } from '../lib/useRows'
@@ -56,6 +57,10 @@ export default function Planning() {
       )}
       <section className="card glass">
         <h2 className="title">Mon programme</h2>
+        {rows.length > 0 && (
+          <ShareButton kind="plan" title="Planning de révision" label="Partager mon planning"
+            payload={{ sessions: rows.slice(0, 100).map(({ kind, subject, activity, day, minutes }) => ({ kind, subject, activity, day, minutes })) }} />
+        )}
         {exams.map((e) => (
           <div key={e.id} className="entry">
             <span>{e.subject} · {frDay(e.day)}</span>

@@ -5,6 +5,7 @@ import Auth from './pages/Auth'
 import Profile from './pages/Profile'
 import Chat from './pages/Chat'
 import Library from './pages/Library'
+import Groups from './pages/Groups'
 import Learning from './pages/Learning'
 import Planning from './pages/Planning'
 import Progress from './pages/Progress'
@@ -71,6 +72,8 @@ export default function App() {
           <Learning />
         ) : page === 'programme' ? (
           <Planning />
+        ) : page === 'groupes' ? (
+          <Groups userId={session.user.id} />
         ) : page === 'progression' ? (
           <Progress />
         ) : page === 'revisions' ? (
