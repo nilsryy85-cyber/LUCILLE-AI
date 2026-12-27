@@ -207,3 +207,4 @@ details.entry-text summary { cursor: pointer; }
 .card.post { padding: 0.9rem 1.1rem; gap: 0.4rem; }
 .card.post .article { margin: 0; font-size: 0.9rem; }
 select.field { appearance: none; -webkit-appearance: none; }
+select { font: inherit; color: var(--ink); } option { background: var(--bg); color: var(--ink); }
