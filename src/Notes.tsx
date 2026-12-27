@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import Formatted from './Formatted'
 import ShareButton from './ShareButton'
+import { printPdf } from './lib/pdf'
 import { useRows } from './lib/useRows'
 
 type Note = { id: number; title: string; body: string }
@@ -24,7 +26,8 @@ export default function Notes() {
         <div key={n.id} className="rows">
           <details>
             <summary>{n.title}</summary>
-            <p className="article">{n.body}</p>
+            <div className="article" style={{ whiteSpace: 'normal' }}><Formatted text={n.body} /></div>
+            <button type="button" className="link" onClick={() => printPdf(n.body, n.title)}>PDF</button>
           </details>
           <ShareButton kind="note" title={n.title} payload={{ body: n.body }} />
           <button type="button" className="link" onClick={() => window.confirm('Supprimer cette note ?') && remove(n.id)}>Retirer</button>

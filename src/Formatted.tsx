@@ -31,7 +31,7 @@ export default function Formatted({ text, reveal }: { text: string; reveal?: boo
               </table>
             </div>
           )
-        if (block.type === 'heading') return <p key={i} style={style} className="font-semibold">{inline(block.text)}</p>
+        if (block.type === 'heading') return <p key={i} style={style} className={block.level === 1 ? 'font-semibold text-lg' : 'font-semibold'}>{inline(block.text)}</p>
         if (block.type === 'item') return <p key={i} style={style} className="pl-4 -indent-3">• {inline(block.text)}</p>
         return <p key={i} style={style}>{inline(block.text)}</p>
       })}

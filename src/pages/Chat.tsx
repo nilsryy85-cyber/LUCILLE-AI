@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Formatted from '../Formatted'
+import { documentTitle, printPdf } from '../lib/pdf'
 import { supabase } from '../lib/supabase'
 import { API_URL } from '../lib/api'
 import { ArrowUpIcon } from '../Icons'
@@ -57,7 +58,8 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
   const [fresh, setFresh] = useState<Message | null>(null)
   const [exhausted, setExhausted] = useState(false)
 
-  const input = useRef<HTMLInputElement>(null)
+  const [kept, setKept] = useState<number[]>([])
+  const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
   const startId = useRef(initialId)
@@ -122,6 +124,20 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
     if (error) throw error
   }
 
+  async function keep(index: number, content: string) {
+    const { error } = await supabase.from('notes').insert({ title: documentTitle(content, messages[index - 1]?.content ?? 'Fiche'), body: content.slice(0, 20000) })
+    if (error) setError(error.message)
+    else setKept((list) => [...list, index])
+  }
+
+  // La zone de saisie grandit avec le texte collé (arrêt, cours…).
+  useEffect(() => {
+    const box = input.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${box.scrollHeight}px`
+  }, [text])
+
   async function send(event: FormEvent) {
     event.preventDefault()
     const content = text.trim()
@@ -185,7 +201,17 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
         )}
         {messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>
-            {m.role === 'user' ? m.content : <Formatted text={m.content} reveal={m === fresh} />}
+            {m.role === 'user' ? m.content : (
+              <>
+                <Formatted text={m.content} reveal={m === fresh} />
+                <div className="actions">
+                  <button type="button" className="link" onClick={() => printPdf(m.content)}>PDF</button>
+                  <button type="button" className="link" disabled={kept.includes(i)} onClick={() => keep(i, m.content)}>
+                    {kept.includes(i) ? 'Fiche gardée' : 'Garder en fiche'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         ))}
         {thinking && (
@@ -214,7 +240,7 @@ export default function Chat({ initialId, onConversation, onThinking, onPage }: 
       <div className="dock">
         {error && <p role="alert" className="error">{error}</p>}
         <form onSubmit={send} className="composer glass">
-          <input ref={input} aria-label="Ta question" placeholder="Parle à Lucille" maxLength={4000} value={text}
+          <textarea ref={input} rows={1} aria-label="Ta question" placeholder="Parle à Lucille" maxLength={12000} value={text}
             onChange={(e) => setText(e.target.value)} />
           <button className="send" aria-label="Envoyer" disabled={busy}>
             <ArrowUpIcon />

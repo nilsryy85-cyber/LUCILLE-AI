@@ -1,6 +1,7 @@
 // Découpe le texte de l'IA en blocs simples : titres, listes, tableaux, paragraphes.
 export type Block =
-  | { type: 'heading' | 'text' | 'item'; text: string }
+  | { type: 'text' | 'item'; text: string }
+  | { type: 'heading'; text: string; level: number }
   | { type: 'table'; rows: string[][] }
 
 const clean = (s: string) => s.replace(/<br\s*\/?>/gi, ' ').replace(/`/g, '').trim()
@@ -18,9 +19,9 @@ export function parse(source: string): Block[] {
       else blocks.push({ type: 'table', rows: [cells] })
       continue
     }
-    const heading = line.match(/^#{1,6}\s+(.*)/)
+    const heading = line.match(/^(#{1,6})\s+(.*)/)
     const item = line.match(/^[-*•]\s+(.*)/)
-    if (heading) blocks.push({ type: 'heading', text: clean(heading[1]) })
+    if (heading) blocks.push({ type: 'heading', level: heading[1].length, text: clean(heading[2]) })
     else if (item) blocks.push({ type: 'item', text: clean(item[1]) })
     else blocks.push({ type: 'text', text: clean(line.replace(/^>\s*/, '')) })
   }
