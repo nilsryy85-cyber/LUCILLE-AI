@@ -4,7 +4,8 @@ import { API_URL } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
 type Question = { question: string; choix: string[]; bonne: number; explication: string }
-type Result = { topic: string; score: number; total: number; questions: Question[] | null }
+type Saved = { topic: string; questions: Question[] | null }
+type Result = Saved & { score: number; total: number }
 
 const plain = (text: string) => text.replace(/\*/g, '')
 
@@ -21,7 +22,7 @@ export default function Quiz({ userId, top }: { userId: string; top?: ReactNode 
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [results, setResults] = useState<Result[]>([])
-  const [received, setReceived] = useState<Result[]>([])
+  const [received, setReceived] = useState<Saved[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -98,7 +99,7 @@ export default function Quiz({ userId, top }: { userId: string; top?: ReactNode 
     .sort((a, b) => a.percent - b.percent)
 
   // Dernier quiz enregistré par thème, rejouable sans crédit.
-  const saved = new Map<string, Result>()
+  const saved = new Map<string, Saved>()
   for (const r of [...results, ...received]) if (r.questions && !saved.has(r.topic.toLowerCase())) saved.set(r.topic.toLowerCase(), r)
 
   const current = questions[index]
